@@ -1,47 +1,21 @@
-# Northstar Air Market Review Workbench
+# Route Market Review Workbench: Domain Description
 
-An airline market-intelligence application for analysts, reviewers, and administrators. It uses an existing Supabase project and the `airline_market_workbench` schema.
+## Business process and purpose
 
-## Run locally
+Northstar Air is a fictional airline. In this project’s scenario, its revenue and network analysts monitor U.S. domestic nonstop markets—airport pairs—to understand fares, carrier presence, passenger traffic, and available capacity. They use quarterly Bureau of Transportation Statistics data: DB1B Market measures sampled ticket fares and passengers, while T-100 Domestic Segment reports carrier departures, passengers, and seats.
 
-Use Node.js 24 or another supported Node.js LTS release that meets the minimum in `package.json`.
+Analysts need to identify service changes that merit follow-up, compare the market-wide and carrier-level measures, explain what they observe, and recommend whether to monitor the market or consider a fare or capacity action. Reviewers examine the evidence and rationale, then approve, reject, or return the review. The workbench brings these steps together so the supporting measures and decision history remain traceable.
 
-```sh
-npm ci
-cp .env.example .env.local
-```
+For this project, an **exit** is a rule-based service classification, not proof that an airline permanently left a market. A **service-reduction flag** means fewer than 60 T-100 departures in a quarter. A **complete-exit flag** means zero T-100 departures after at least 60 in the prior quarter. These flags identify cases to review; they do not establish why fares changed.
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` to the project's URL and publishable key. Sign in with an email and password from an existing Supabase Auth account.
+## Users, workflow, and pain points
 
-```sh
-npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
-```
+**Analysts** select a market and review period, compare quarterly market and carrier measures, attach relevant carrier measures as evidence, summarize findings, and submit a recommendation. **Reviewers** assess the evidence and recommendation, record a decision and comments, and return reviews that need more analysis. Analysts can revise and resubmit returned reviews.
 
-Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/). Run `npm run build` to produce the static site in `dist/`.
+The process is difficult when fare and operating measures sit in separate datasets, use different definitions, or are compared at different levels. DB1B sampled ticket measures can be mistaken for T-100 reported traffic or airline revenue. Airport pairs can also be double-counted if direction is inconsistent. Finally, a spreadsheet of metrics does not preserve why a case was flagged, which carrier measures supported the analyst’s conclusion, or what the reviewer decided. The system’s dashboard and review queue support comparison across markets and quarters and show review status and decision history.
 
-## Put the code on GitHub and deploy later
+## Domain model and scope
 
-1. Create an empty GitHub repository. In a local copy of the project, include `.github/`, `.gitignore`, `.env.example`, the package files, the Vite config, `index.html`, `src/`, and this README. Leave `.env.local`, `node_modules/`, and `dist/` out of the commit.
-2. When ready to push, run the following from the project folder. Replace the remote URL with your repo URL.
+The finalized Domain Class Diagram has 12 classes. `Airport`, `Market`, `Airline`, and `Quarter` describe the market and reference data. `RouteQuarterMetric` connects a market to a quarter and stores market-level measures; `CarrierRouteQuarterMetric` connects that metric to an airline and stores carrier-level measures. `CompetitionEvent` records the selected service classification and prior-quarter departures. `MarketReview`, `ReviewEvidence`, `Recommendation`, `ReviewDecision`, and `User` represent the analyst and reviewer workflow. The three association classes are `RouteQuarterMetric`, `CarrierRouteQuarterMetric`, and `ReviewEvidence`. A review stores its own start and end dates rather than linking directly to one quarter. Analyst and reviewer are roles on `User`, not separate subclasses.
 
-   ```sh
-   git init -b main
-   git add .github .gitignore .env.example README.md index.html package.json package-lock.json vite.config.js src
-   git commit -m "Add Northstar Air Market Review Workbench"
-   git remote add origin https://github.com/OWNER/REPOSITORY.git
-   git push -u origin main
-   ```
-
-3. In GitHub, go to **Settings → Secrets and variables → Actions → Variables**. Add the repository variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Vite embeds these client-side values in the Pages build.
-4. When ready to publish, choose **GitHub Actions** under **Settings → Pages → Build and deployment → Source**. Under **Actions**, run **Deploy Northstar Air to GitHub Pages** manually. The workflow only runs on manual dispatch. Relative assets and hash routes support project subpaths and direct links such as `/#/reviews`.
-
-## Supabase prerequisites
-
-The app uses email/password sign-in, so this flow needs no Pages redirect URL. The custom schema must already be exposed through the Supabase Data API, the access-token hook must emit the designated PostgreSQL role claims, and existing Auth users and database grants must support their workbench roles. Analysts and reviewers need matching active `workbench_user` rows for writes that use their ID.
-
-The Explorer joins existing tables in the client to derive competition classifications and exit definitions. Dashboard fares are unweighted means across reporting markets. Passenger and seat totals sum available observations, and DB1B sampled counts are shown separately from T-100 counts. Load factors are displayed as percentages from fractional values.
-
-Create a draft to attach evidence and save a recommendation before submitting it. Decision recording and status changes are separate writes. If the decision saves and the status update fails, the detail screen offers a status-only retry and refreshes the history.
-
-
-If Supabase returns `PGRST106` or “Invalid schema” after sign-in, open the project's **Data API** settings. Add `airline_market_workbench` to **Exposed schemas**, keep the existing entries, and save. Retry loading data from the workbench. This changes which schemas the Data API can route to. Existing database grants still determine what each role can read or write.
+Each market is one undirected airport pair, stored once in a consistent airport-code order. The project covers U.S. domestic nonstop markets and quarterly historical measures. It excludes booking-level records, fare inventory, real-time pricing, schedule optimization, airline costs and profits, and automated pricing decisions. A future version could add monthly data, seasonality comparisons, schedule information, and forecasting while keeping sampled ticket measures distinct from reported traffic and capacity.
